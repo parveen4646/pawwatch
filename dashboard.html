@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PawWatch Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap');
+
+    :root {
+      --bg: #0a0d12;
+      --bg2: #11161e;
+      --bg3: #181e29;
+      --surface: #1e2636;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.12);
+      --text: #e8eaf0;
+      --text2: #8b95a8;
+      --text3: #4a5468;
+      --accent: #4f8ef7;
+      --accent-glow: rgba(79,142,247,0.15);
+      --green: #34d399;
+      --green-bg: rgba(52,211,153,0.1);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251,191,36,0.1);
+      --red: #f87171;
+      --red-bg: rgba(248,113,113,0.1);
+      --purple: #a78bfa;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Layout */
+    .shell { display: flex; min-height: 100vh; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px;
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .logo {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, #4f8ef7, #a78bfa);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .logo-text { font-weight: 600; font-size: 16px; letter-spacing: -0.3px; }
+
+    .dog-picker {
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dog-card {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .dog-card:hover, .dog-card.active { background: var(--surface); }
+    .dog-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      font-size: 16px; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .dog-info { flex: 1; min-width: 0; }
+    .dog-name { font-weight: 500; font-size: 13px; }
+    .dog-breed { font-size: 11px; color: var(--text3); }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .status-dot.offline { background: var(--text3); }
+
+    .nav {
+      flex: 1;
+      padding: 12px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: var(--radius-sm);
+      cursor: pointer; transition: background 0.15s;
+      color: var(--text2); font-size: 13px;
+    }
+    .nav-item:hover { background: var(--surface); color: var(--text); }
+    .nav-item.active { background: var(--accent-glow); color: var(--accent); }
+    .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+    .sidebar-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .user-pill {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: var(--radius-sm);
+    }
+    .user-avatar {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 600;
+    }
+    .user-name { font-size: 12px; font-weight: 500; }
+
+    /* Main content */
+    .main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+
+    .topbar {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg2);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .topbar-title { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+    .topbar-sub { font-size: 12px; color: var(--text3); margin-top: 1px; }
+    .topbar-actions { display: flex; gap: 8px; align-items: center; }
+
+    .btn {
+      padding: 7px 14px; border-radius: var(--radius-sm);
+      font-size: 12px; font-weight: 500; cursor: pointer;
+      border: 1px solid var(--border2);
+      background: var(--surface); color: var(--text2);
+      transition: all 0.15s; font-family: inherit;
+    }
+    .btn:hover { background: var(--bg3); color: var(--text); border-color: var(--border2); }
+    .btn-primary {
+      background: var(--accent); color: white; border-color: transparent;
+    }
+    .btn-primary:hover { background: #5f9af9; }
+
+    .content { padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+
+    /* Live vitals bar */
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+    .vital-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .vital-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 2px;
+    }
+    .vital-card.hr::before { background: var(--red); }
+    .vital-card.spo2::before { background: var(--accent); }
+    .vital-card.temp::before { background: var(--amber); }
+    .vital-card.steps::before { background: var(--green); }
+    .vital-card.battery::before { background: var(--purple); }
+
+    .vital-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 500; }
+    .vital-value {
+      font-size: 28px; font-weight: 600; letter-spacing: -1px;
+      margin: 4px 0 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .vital-unit { font-size: 12px; color: var(--text3); margin-left: 2px; font-weight: 400; }
+    .vital-trend {
+      font-size: 11px; margin-top: 4px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .trend-up { color: var(--red); }
+    .trend-down { color: var(--green); }
+    .trend-stable { color: var(--text3); }
+
+    /* Live indicator */
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; color: var(--green);
+      font-weight: 500;
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      animation: pulse-dot 2s infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+
+    /* Charts row */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 16px 20px 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-weight: 500; font-size: 14px; }
+    .card-sub { font-size: 12px; color: var(--text3); }
+    .card-body { padding: 16px 20px; }
+
+    /* Chart container */
+    .chart-wrap { position: relative; height: 180px; }
+
+    /* Alerts */
+    .alert-list { display: flex; flex-direction: column; gap: 8px; }
+    .alert-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      border-left: 3px solid;
+    }
+    .alert-item.critical { background: var(--red-bg); border-color: var(--red); }
+    .alert-item.warning { background: var(--amber-bg); border-color: var(--amber); }
+    .alert-item.info { background: var(--accent-glow); border-color: var(--accent); }
+    .alert-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+    .alert-title { font-size: 13px; font-weight: 500; }
+    .alert-msg { font-size: 12px; color: var(--text2); margin-top: 2px; }
+    .alert-time { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+    /* Activity ring */
+    .activity-section {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 20px;
+    }
+    .activity-ring-wrap {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 8px;
+    }
+    .ring-label { font-size: 12px; color: var(--text3); }
+    .ring-value { font-size: 20px; font-weight: 600; letter-spacing: -0.5px; }
+    .ring-goal { font-size: 11px; color: var(--text3); }
+
+    /* GPS map placeholder */
+    .map-placeholder {
+      height: 200px;
+      background: var(--bg3);
+      border-radius: var(--radius-sm);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px; color: var(--text3);
+      font-size: 13px;
+      position: relative;
+      overflow: hidden;
+    }
+    .map-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .map-pin {
+      position: relative; z-index: 1;
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-glow), 0 0 12px var(--accent);
+      animation: ping 2s cubic-bezier(0,0,0.2,1) infinite;
+    }
+    @keyframes ping {
+      75%, 100% { box-shadow: 0 0 0 12px transparent; }
+    }
+
+    /* AI Chat panel */
+    .chat-panel {
+      display: flex; flex-direction: column; height: 320px;
+    }
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 16px 20px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .chat-messages::-webkit-scrollbar { width: 4px; }
+    .chat-messages::-webkit-scrollbar-track { background: transparent; }
+    .chat-messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+    .msg {
+      display: flex; gap: 8px;
+    }
+    .msg.user { flex-direction: row-reverse; }
+    .msg-bubble {
+      max-width: 80%;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 13px; line-height: 1.5;
+    }
+    .msg.assistant .msg-bubble {
+      background: var(--surface);
+      border-radius: 4px 12px 12px 12px;
+    }
+    .msg.user .msg-bubble {
+      background: var(--accent);
+      color: white;
+      border-radius: 12px 4px 12px 12px;
+    }
+    .msg-avatar {
+      width: 24px; height: 24px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; flex-shrink: 0; margin-top: 2px;
+    }
+    .msg.assistant .msg-avatar { background: linear-gradient(135deg, var(--accent), var(--purple)); }
+    .msg.user .msg-avatar { background: var(--surface); }
+    .typing-indicator { display: flex; gap: 4px; align-items: center; padding: 2px 0; }
+    .typing-dot {
+      width: 5px; height: 5px; border-radius: 50%; background: var(--text3);
+      animation: typing 1.2s infinite;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typing { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-4px); } }
+
+    .chat-input-row {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex; gap: 8px;
+    }
+    .chat-input {
+      flex: 1; background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      color: var(--text); font-family: inherit; font-size: 13px;
+      outline: none; transition: border-color 0.15s;
+    }
+    .chat-input:focus { border-color: var(--accent); }
+    .chat-input::placeholder { color: var(--text3); }
+
+    /* Bottom stats row */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-value { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; margin-top: 4px; }
+    .stat-change { font-size: 11px; margin-top: 4px; }
+    .stat-change.pos { color: var(--green); }
+    .stat-change.neg { color: var(--red); }
+    .stat-change.neu { color: var(--text3); }
+
+    /* Scrollbar */
+    .main::-webkit-scrollbar { width: 4px; }
+    .main::-webkit-scrollbar-track { background: transparent; }
+    .main::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-icon">🐾</div>
+      <span class="logo-text">PawWatch</span>
+    </div>
+
+    <div class="dog-picker" id="dogPicker"></div>
+
+    <nav class="nav">
+      <div class="nav-item active" onclick="setTab('dashboard')"><span class="nav-icon">◉</span> Dashboard</div>
+      <div class="nav-item" onclick="setTab('vitals')"><span class="nav-icon">♥</span> Vitals</div>
+      <div class="nav-item" onclick="setTab('activity')"><span class="nav-icon">⚡</span> Activity</div>
+      <div class="nav-item" onclick="setTab('sleep')"><span class="nav-icon">◎</span> Sleep</div>
+      <div class="nav-item" onclick="setTab('location')"><span class="nav-icon">◈</span> Location</div>
+      <div class="nav-item" onclick="setTab('reports')"><span class="nav-icon">≡</span> AI Reports</div>
+      <div class="nav-item" onclick="setTab('alerts')"><span class="nav-icon">⚠</span> Alerts <span id="alertBadge" style="margin-left:auto;background:var(--red);color:white;font-size:10px;padding:1px 5px;border-radius:10px;display:none">0</span></div>
+      <div class="nav-item" onclick="setTab('settings')"><span class="nav-icon">⊙</span> Settings</div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="user-avatar">RS</div>
+        <div class="user-name">Rohan Sharma</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title" id="topbarTitle">Dashboard</div>
+        <div class="topbar-sub" id="topbarSub">Today, <span id="topbarDate"></span></div>
+      </div>
+      <div class="topbar-actions">
+        <div class="live-badge"><span class="live-dot"></span> Live</div>
+        <button class="btn" onclick="generateReport()">Generate Report</button>
+        <button class="btn btn-primary" onclick="openChat()">Ask AI</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- Live vitals -->
+      <div class="vitals-grid" id="vitalsGrid"></div>
+
+      <!-- Charts + Alerts -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Heart rate</div>
+              <div class="card-sub">Last 30 minutes</div>
+            </div>
+            <div class="live-badge"><span class="live-dot"></span> Live</div>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap"><canvas id="hrChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Alerts</div>
+            <button class="btn" onclick="clearAlerts()" style="font-size:11px;padding:4px 10px">Dismiss all</button>
+          </div>
+          <div class="card-body" style="padding-top:12px">
+            <div class="alert-list" id="alertList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity + GPS -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Today's activity</div>
+            <div class="card-sub" id="activityState">Walking</div>
+          </div>
+          <div class="card-body">
+            <div class="activity-section" id="activitySection"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Location</div>
+            <div class="card-sub" id="locationStatus">GPS fix · Connaught Place, Delhi</div>
+          </div>
+          <div class="card-body" style="padding:12px 16px">
+            <div class="map-placeholder">
+              <div class="map-grid"></div>
+              <div class="map-pin" id="mapPin"></div>
+              <span style="position:relative;z-index:1;font-size:11px">28.6139°N, 77.2090°E</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Chat -->
+      <div class="card" id="aiChatCard">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Ask PawWatch AI</div>
+            <div class="card-sub">Ask anything about your dog's health</div>
+          </div>
+        </div>
+        <div class="chat-panel">
+          <div class="chat-messages" id="chatMessages">
+            <div class="msg assistant">
+              <div class="msg-avatar">🐾</div>
+              <div class="msg-bubble">Hi! I'm PawWatch AI. I have access to <strong id="dogNameInChat">your dog</strong>'s real-time health data. Ask me anything — "How is Bruno's heart rate today?", "Is Bruno getting enough exercise?", or "Should I be worried about that temperature reading?"</div>
+            </div>
+          </div>
+          <div class="chat-input-row">
+            <input class="chat-input" id="chatInput" placeholder="Ask about your dog's health…" onkeydown="if(event.key==='Enter')sendChat()">
+            <button class="btn btn-primary" onclick="sendChat()" style="padding:8px 16px;font-size:13px">Send</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weekly stats -->
+      <div class="stats-grid" id="statsGrid"></div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+// ── Mock dogs data ──────────────────────────────────────────────────────────
+const DOGS = [
+  { id: "dog-001", name: "Bruno", breed: "Golden Retriever", emoji: "🦮", online: true, age: 3, weight: 28 },
+  { id: "dog-002", name: "Pepper", breed: "Beagle", emoji: "🐕", online: false, age: 1, weight: 10 },
+];
+
+let activeDog = DOGS[0];
+let liveVitals = { hr: 78, spo2: 98.1, temp: 38.6, steps: 6421, battery: 74 };
+let hrHistory = Array.from({length: 30}, (_,i) => 72 + Math.round(Math.sin(i/3)*8 + Math.random()*5));
+let alerts = [
+  { severity: "warning", title: "Elevated temperature", msg: "Body temp 39.1°C — slightly above baseline. Monitor closely.", time: "2 min ago", icon: "⚠" },
+  { severity: "info", title: "Daily activity goal: 73%", msg: "Bruno needs ~30 more minutes of walking to hit today's goal.", time: "18 min ago", icon: "ℹ" },
+];
+
+let hrChart = null;
+let chatHistory = [];
+
+// ── Init ────────────────────────────────────────────────────────────────────
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("topbarDate").textContent = new Date().toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long"});
+  renderDogPicker();
+  renderVitals();
+  renderAlerts();
+  renderActivity();
+  renderStats();
+  initHrChart();
+  document.getElementById("dogNameInChat").textContent = activeDog.name;
+  // Live update simulation
+  setInterval(tickVitals, 3000);
+  setInterval(updateHrChart, 3000);
+});
+
+// ── Dog picker ───────────────────────────────────────────────────────────────
+function renderDogPicker() {
+  document.getElementById("dogPicker").innerHTML = DOGS.map(d => `
+    <div class="dog-card ${d.id === activeDog.id ? 'active' : ''}" onclick="selectDog('${d.id}')">
+      <div class="dog-avatar">${d.emoji}</div>
+      <div class="dog-info">
+        <div class="dog-name">${d.name}</div>
+        <div class="dog-breed">${d.breed}</div>
+      </div>
+      <div class="status-dot ${d.online ? 'online' : 'offline'}"></div>
+    </div>
+  `).join("");
+}
+
+function selectDog(id) {
+  activeDog = DOGS.find(d => d.id === id);
+  renderDogPicker();
+  document.getElementById("dogNameInChat").textContent = activeDog.name;
+}
+
+// ── Vitals ───────────────────────────────────────────────────────────────────
+function renderVitals() {
+  const v = liveVitals;
+  const cards = [
+    { key:"hr",      label:"Heart rate",  value: v.hr,      unit:"bpm",  cls:"hr",      trend: v.hr > 90 ? "↑ elevated" : "→ normal", trendCls: v.hr > 90 ? "trend-up" : "trend-stable" },
+    { key:"spo2",    label:"SpO2",        value: v.spo2,    unit:"%",    cls:"spo2",    trend:"→ normal",  trendCls:"trend-stable" },
+    { key:"temp",    label:"Body temp",   value: v.temp,    unit:"°C",   cls:"temp",    trend: v.temp > 39 ? "↑ warm" : "→ normal", trendCls: v.temp > 39 ? "trend-up" : "trend-stable" },
+    { key:"steps",   label:"Steps today", value: v.steps.toLocaleString(), unit:"", cls:"steps", trend:"↑ +12% vs avg", trendCls:"trend-down" },
+    { key:"battery", label:"Battery",     value: v.battery, unit:"%",    cls:"battery", trend: v.battery < 20 ? "↓ low" : "→ ok", trendCls: v.battery < 20 ? "trend-up" : "trend-stable" },
+  ];
+  document.getElementById("vitalsGrid").innerHTML = cards.map(c => `
+    <div class="vital-card ${c.cls}">
+      <div class="vital-label">${c.label}</div>
+      <div class="vital-value">${c.value}<span class="vital-unit">${c.unit}</span></div>
+      <div class="vital-trend ${c.trendCls}">${c.trend}</div>
+    </div>
+  `).join("");
+}
+
+// ── Activity ─────────────────────────────────────────────────────────────────
+function renderActivity() {
+  const rings = [
+    { label:"Steps",    value: liveVitals.steps.toLocaleString(), goal:"Goal: 10,000", pct: Math.min(1, liveVitals.steps/10000), color:"#34d399" },
+    { label:"Active",   value: "47 min", goal:"Goal: 60 min", pct: 0.78, color:"#4f8ef7" },
+    { label:"Calories", value: "312 kcal", goal:"Goal: 400 kcal", pct: 0.78, color:"#fbbf24" },
+  ];
+  document.getElementById("activitySection").innerHTML = rings.map(r => `
+    <div class="activity-ring-wrap">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8"/>
+        <circle cx="40" cy="40" r="32" fill="none" stroke="${r.color}" stroke-width="8"
+          stroke-dasharray="${r.pct * 201} 201"
+          stroke-dashoffset="50"
+          stroke-linecap="round"
+          transform="rotate(-90 40 40)"/>
+      </svg>
+      <div class="ring-value">${r.value}</div>
+      <div class="ring-label">${r.label}</div>
+      <div class="ring-goal">${r.goal}</div>
+    </div>
+  `).join("");
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────────
+function renderAlerts() {
+  const list = document.getElementById("alertList");
+  const badge = document.getElementById("alertBadge");
+  const criticals = alerts.filter(a => a.severity === "critical" || a.severity === "warning").length;
+  if (criticals > 0) { badge.style.display = "inline"; badge.textContent = criticals; }
+  else badge.style.display = "none";
+
+  if (alerts.length === 0) {
+    list.innerHTML = `<div style="text-align:center;color:var(--text3);font-size:13px;padding:20px 0">✓ No active alerts</div>`;
+    return;
+  }
+  list.innerHTML = alerts.map((a, i) => `
+    <div class="alert-item ${a.severity}" id="alert-${i}">
+      <div class="alert-icon">${a.icon}</div>
+      <div style="flex:1">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-msg">${a.msg}</div>
+        <div class="alert-time">${a.time}</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+function clearAlerts() {
+  alerts = [];
+  renderAlerts();
+}
+
+// ── Stats ────────────────────────────────────────────────────────────────────
+function renderStats() {
+  const stats = [
+    { label:"Avg HR (7d)",     value:"82 bpm", change:"+2 vs last week",   dir:"neg" },
+    { label:"Sleep quality",   value:"79%",    change:"↑ +5% vs last week", dir:"pos" },
+    { label:"Distance (7d)",   value:"23.4 km",change:"↑ Best week yet",    dir:"pos" },
+    { label:"Collar uptime",   value:"99.2%",  change:"→ No issues",        dir:"neu" },
+  ];
+  document.getElementById("statsGrid").innerHTML = stats.map(s => `
+    <div class="stat-card">
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-value">${s.value}</div>
+      <div class="stat-change ${s.dir}">${s.change}</div>
+    </div>
+  `).join("");
+}
+
+// ── HR Chart ─────────────────────────────────────────────────────────────────
+function initHrChart() {
+  const ctx = document.getElementById("hrChart").getContext("2d");
+  const labels = Array.from({length: 30}, (_, i) => `${30 - i}m`).reverse();
+
+  hrChart = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{
+        label: "Heart rate",
+        data: hrHistory,
+        borderColor: "#f87171",
+        backgroundColor: "rgba(248,113,113,0.08)",
+        borderWidth: 2,
+        fill: true,
+        tension: 0.4,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+      }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 300 },
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: "#1e2636", titleColor: "#8b95a8", bodyColor: "#e8eaf0",
+        borderColor: "rgba(255,255,255,0.07)", borderWidth: 1,
+        callbacks: { label: ctx => `${ctx.raw} bpm` },
+      }},
+      scales: {
+        x: { grid: { color: "rgba(255,255,255,0.03)" }, ticks: { color: "#4a5468", maxTicksLimit: 6, font: {size:11} } },
+        y: { grid: { color: "rgba(255,255,255,0.03)" }, ticks: { color: "#4a5468", font: {size:11}, callback: v => v+" bpm" }, min: 40, max: 200 },
+      },
+    },
+  });
+}
+
+function updateHrChart() {
+  if (!hrChart) return;
+  hrHistory.shift();
+  const last = hrHistory[hrHistory.length - 1];
+  const newVal = Math.max(50, Math.min(180, last + (Math.random() - 0.48) * 8));
+  hrHistory.push(Math.round(newVal));
+  hrChart.data.datasets[0].data = hrHistory;
+  hrChart.update("none");
+}
+
+// ── Live tick ────────────────────────────────────────────────────────────────
+function tickVitals() {
+  liveVitals.hr = Math.max(50, Math.min(180, liveVitals.hr + (Math.random() - 0.5) * 6));
+  liveVitals.hr = Math.round(liveVitals.hr);
+  liveVitals.spo2 = parseFloat((Math.min(100, Math.max(92, liveVitals.spo2 + (Math.random()-0.5)*0.3))).toFixed(1));
+  liveVitals.temp = parseFloat((Math.min(40, Math.max(37.5, liveVitals.temp + (Math.random()-0.5)*0.05))).toFixed(1));
+  liveVitals.steps += Math.round(Math.random() * 8);
+  liveVitals.battery = Math.max(0, liveVitals.battery - 0.01);
+  liveVitals.battery = parseFloat(liveVitals.battery.toFixed(0));
+
+  renderVitals();
+  renderActivity();
+}
+
+// ── AI Chat ──────────────────────────────────────────────────────────────────
+const MOCK_RESPONSES = {
+  default: [
+    `${activeDog?.name || 'Bruno'}'s vitals are looking good right now. Heart rate is ${liveVitals.hr} bpm which is within normal range for a Golden Retriever during light activity. SpO2 at ${liveVitals.spo2}% is excellent.`,
+    `Based on today's data, ${activeDog?.name || 'Bruno'} has taken ${liveVitals.steps.toLocaleString()} steps — that's about 73% of the daily goal. A short 20-minute walk this evening would round out the day nicely.`,
+    `The temperature reading of ${liveVitals.temp}°C is slightly warm but within acceptable range. Make sure fresh water is available. If it goes above 39.5°C, consult your vet.`,
+    `Sleep quality last night scored 79/100 — quite good! Deep sleep was 35% of total sleep time. No signs of restlessness or anxiety detected.`,
+  ]
+};
+
+let typingTimeout = null;
+
+function sendChat() {
+  const input = document.getElementById("chatInput");
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  appendMsg("user", msg, "RS");
+  input.value = "";
+  chatHistory.push({ role: "user", content: msg });
+
+  // Show typing indicator
+  const typingId = "typing-" + Date.now();
+  const chatEl = document.getElementById("chatMessages");
+  chatEl.innerHTML += `
+    <div class="msg assistant" id="${typingId}">
+      <div class="msg-avatar">🐾</div>
+      <div class="msg-bubble"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div>
+    </div>`;
+  chatEl.scrollTop = chatEl.scrollHeight;
+
+  // Simulate AI response
+  clearTimeout(typingTimeout);
+  typingTimeout = setTimeout(() => {
+    const el = document.getElementById(typingId);
+    if (el) el.remove();
+    const responses = MOCK_RESPONSES.default;
+    const reply = responses[Math.floor(Math.random() * responses.length)];
+    appendMsg("assistant", reply, "🐾");
+    chatHistory.push({ role: "assistant", content: reply });
+  }, 1400 + Math.random() * 600);
+}
+
+function appendMsg(role, content, avatar) {
+  const chatEl = document.getElementById("chatMessages");
+  chatEl.innerHTML += `
+    <div class="msg ${role}">
+      <div class="msg-avatar">${avatar}</div>
+      <div class="msg-bubble">${content}</div>
+    </div>`;
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function setTab(tab) {
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+  event.currentTarget.classList.add("active");
+  document.getElementById("topbarTitle").textContent =
+    {dashboard:"Dashboard", vitals:"Vitals", activity:"Activity", sleep:"Sleep",
+     location:"Location", reports:"AI Reports", alerts:"Alerts", settings:"Settings"}[tab];
+}
+
+function generateReport() {
+  appendMsg("assistant", `Generating ${activeDog.name}'s daily health report… This typically takes 10–15 seconds. I'll summarise the key findings from today's biometric data, activity levels, and any anomalies detected.`, "🐾");
+  document.getElementById("aiChatCard").scrollIntoView({ behavior: "smooth" });
+  document.getElementById("chatMessages").scrollTop = document.getElementById("chatMessages").scrollHeight;
+}
+
+function openChat() {
+  document.getElementById("chatInput").focus();
+  document.getElementById("aiChatCard").scrollIntoView({ behavior: "smooth" });
+}
+</script>
+</body>
+</html>
